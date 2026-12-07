@@ -174,7 +174,6 @@ def main() -> int:
         print(f"Documentation validation failed with {len(errors)} error(s):")
         for error in errors:
             print(f"- {error}")
-            print(f"::error title=Documentation validation::{error}")
         return 1
 
     print(f"Documentation validation passed for {len(docs)} document(s).")
