@@ -116,7 +116,7 @@ The original V1 build guide is retained at its existing URL for continuity. It d
 
 ## Operating documentation
 
-- [Capability and Component Inventory]({{ '/projects/high-director/capability-component-inventory/' | relative_url }})
+- [Capability and Component Inventory]({{ '/docs/high-director/capability-component-inventory/' | relative_url }})
 - [Runtime Architecture]({{ '/projects/high-director/runtime-architecture/' | relative_url }})
 - [AWS Operator Capability]({{ '/docs/high-director/aws-operator-capability/' | relative_url }})
 - [Operate and Update High Director]({{ '/projects/runbooks/high-director-operations-and-deployment/' | relative_url }})
