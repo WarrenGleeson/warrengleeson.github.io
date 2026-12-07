@@ -1,35 +1,33 @@
 ---
-title: "Build Your Own High Director — Addendum B: Additional AWS Capabilities"
-summary: Extend High Director with AWS capabilities, including the verified broad-admin GitHub Actions pattern now used by the Eirepolitic deployment and narrower alternatives for personal builds.
+title: "Build Your Own High Director V1 — Addendum B: Additional AWS Capabilities (Historical)"
+summary: Historical record of the September 2026 GitHub-Actions AWS operator extension. Superseded for current High Director V2 operation by structured exact-run dispatch and the current AWS operator.
 section: high-director
 doc_type: runbook
-status: active
+status: deprecated
 created: 2026-09-07
-updated: 2026-09-26
+updated: 2026-12-06
 last_verified: 2026-09-26
 order: 74
 permalink: /docs/high-director/build-your-own/addendum-additional-aws-capabilities/
 ---
 
-# Build Your Own High Director — Addendum B: Additional AWS Capabilities
+# Build Your Own High Director V1 — Addendum B: Additional AWS Capabilities
 
-## What changed
+> **Historical V1 reference.** This page records the September 2026 AWS operator design and the transition from the original two-Action Custom GPT. Its `HIGH_DIRECTOR_AWS_OPERATION` workaround is no longer the current High Director V2 orchestration model. See [High Director V2 AWS Operator Capability]({{ '/docs/high-director/aws-operator-capability/' | relative_url }}).
+
+## What changed in V1
 
 The original High Director build used two GPT Builder Actions:
 
 - GitHub
 - Google Workspace
 
-AWS was initially documented as a future extension, with a separate narrow AWS-control service recommended for safety.
+AWS was initially documented as a future extension. On 2026-09-26, the production V1 deployment added broad AWS administration through GitHub Actions rather than a third GPT Builder Action.
 
-On 2026-09-26, the production High Director deployment adopted a different operational model: **broad AWS administration through GitHub Actions**.
-
-No third GPT Builder Action was added. High Director reaches AWS indirectly through the existing GitHub integration.
-
-## Verified production architecture
+The verified historical path was:
 
 ```text
-High Director
+High Director V1
   -> GitHub Action
   -> repository workflow
   -> dedicated GitHub AWS IAM user
@@ -39,187 +37,80 @@ High Director
   -> AWS APIs
 ```
 
-The dedicated long-lived IAM user is:
+That decision established the same broad AWS administrator role that remains part of the current V2 execution path.
 
-`github-eirepolitic-instagram-deployer`
+## Historical implementation
 
-It assumes:
+The original bootstrap and workflow evidence were maintained in `eirepolitic-data-pipeline` and demonstrated:
 
-`HighDirectorAwsAdmin`
+- `sts:AssumeRole` into `HighDirectorAwsAdmin`;
+- AWS caller-identity/status inspection;
+- CloudFormation deployment of a DynamoDB publication ledger;
+- CloudFormation deployment of EventBridge Scheduler, SQS, IAM, and CloudWatch support resources;
+- read-only invocation of the Instagram publisher Lambda healthcheck.
 
-The role uses the AWS-managed policy:
+The role uses broad administrative AWS authority. That historical capability decision remains relevant; the orchestration details have since evolved.
 
-`AdministratorAccess`
+## Historical operation-selection workaround
 
-The bootstrap and workflow are maintained in the `Eirepolitic-data-pipeline` repository:
-
-```text
-infra/publishing/github_aws_bootstrap.yml
-.github/workflows/deploy_instagram_publisher_lambda.yml
-```
-
-The bootstrap role session defaults to one hour.
-
-## Why this pattern was chosen
-
-The system owner explicitly wanted High Director to be able to perform nearly any AWS-related task needed in future without repeatedly returning to IAM setup.
-
-The chosen pattern therefore optimizes for:
-
-- broad future AWS coverage;
-- reuse of the already-proven GitHub integration;
-- temporary STS credentials for the actual administrative work;
-- one reusable operational trust path instead of many service-specific IAM grants;
-- repository-visible workflow definitions and GitHub audit history.
-
-The long-lived GitHub access keys do **not** themselves perform broad administrative operations directly. They authenticate the dedicated IAM user, which is allowed to assume the administrator role.
-
-## Programmatic operation selection
-
-The current workflow supports a repository Actions variable:
+The September 2026 workflow used the repository Actions variable:
 
 `HIGH_DIRECTOR_AWS_OPERATION`
 
-This exists because the High Director GitHub dispatch operation can dispatch a workflow and ref but cannot pass workflow inputs directly.
+because the then-available High Director GitHub dispatch interface could not reliably pass structured workflow inputs and did not provide exact dispatch-to-run correlation.
 
-The workflow resolves its operation from:
+The historical sequence was:
 
-1. a normal manual `workflow_dispatch` input, when supplied;
-2. `HIGH_DIRECTOR_AWS_OPERATION`;
-3. a non-mutating default of `infrastructure-status`.
-
-High Director can therefore:
-
-1. set the repository variable;
+1. set `HIGH_DIRECTOR_AWS_OPERATION`;
 2. dispatch the workflow;
-3. inspect the run/jobs;
-4. diagnose/fix the repository workflow if required;
-5. restore the variable to `infrastructure-status` afterward.
+3. inspect the resulting workflow run;
+4. restore the variable to a safe non-mutating value.
 
-## Verified AWS operations
+### This is no longer the current V2 path
 
-The production path was exercised successfully on 2026-09-26 for:
+High Director V2 now:
 
-- assuming `HighDirectorAwsAdmin` from GitHub Actions;
-- AWS caller-identity/status inspection;
-- CloudFormation deployment of a DynamoDB publication ledger;
-- CloudFormation deployment of EventBridge Scheduler, SQS DLQ, IAM and CloudWatch support resources;
-- read-only Lambda invocation for the Instagram publisher healthcheck.
+1. sends structured inputs to the authenticated exact-dispatch helper;
+2. receives the exact `workflow_run_id`;
+3. polls only that run;
+4. retrieves its matching result artifact through the authenticated Lambda artifact endpoint;
+5. returns parsed AWS JSON to ChatGPT.
 
-These successful operations verify the trust path itself, not only the YAML definitions.
+The current operator also provides typed AWS read/write tools plus the broad boto3-backed `aws_execute` fallback.
 
-## Broad authority does not remove approval gates
+Do not restore the repository-variable workaround as the normal V2 orchestration path.
 
-`AdministratorAccess` is a technical capability, not a blanket approval for every production action.
+## Broad authority model
 
-Project-specific approval gates still apply independently.
+The architectural reason for the broad role remains relevant: the owner wanted High Director to perform general AWS engineering work without repeated IAM redesign for every new service.
 
-For example, the Instagram publishing project retains:
-
-- Gate 4 before the first visible `/media_publish` operation;
-- Gate 5 before general production scheduling/publishing enablement.
-
-A workflow capable of performing an operation does not itself constitute approval to perform that operation.
-
-## Security trade-off
-
-This design is intentionally more powerful than the original narrow-extension recommendation.
-
-The assumed role can administer sensitive AWS services including IAM and Secrets Manager. Repository/workflow compromise could therefore become AWS-account compromise within the permissions available to `HighDirectorAwsAdmin`.
-
-The main controls are:
-
-- dedicated GitHub deployer identity;
-- `sts:AssumeRole` separation between long-lived bootstrap credentials and broad temporary credentials;
-- temporary STS sessions;
-- repository access controls and branch/review protections;
-- GitHub workflow history;
-- project approval gates;
-- higher-level AWS controls such as SCPs where present;
-- credential rotation for the long-lived bootstrap access keys.
-
-Do not publish or log the long-lived keys or returned STS credentials.
-
-## If you are building your own High Director
-
-You do **not** need to copy the broad-admin model.
-
-Choose between two patterns deliberately.
-
-### Option A — narrow AWS role
-
-Use this when:
-
-- the system has one or two known AWS jobs;
-- the account contains unrelated sensitive workloads;
-- you want IAM to enforce the narrowest possible boundary;
-- you do not expect the agent to perform general infrastructure administration.
-
-Example:
+The broad model uses:
 
 ```text
 GitHub Actions
-  -> assume project-specific deployment role
-  -> limited CloudFormation/S3/Lambda permissions
-```
-
-This remains the safer default for a small personal build.
-
-### Option B — broad operator role
-
-Use this when:
-
-- the system owner explicitly wants general AWS administration;
-- repeated future service expansion is expected;
-- repository/workflow governance is trusted as the main change-control plane;
-- the owner accepts the increased blast radius.
-
-Example:
-
-```text
-GitHub Actions
-  -> dedicated bootstrap IAM user
+  -> existing bootstrap credential path
   -> sts:AssumeRole
-  -> administrator role
+  -> HighDirectorAwsAdmin
   -> temporary AWS session
 ```
 
-The Eirepolitic High Director deployment uses this model.
+`AdministratorAccess` is technical authority, not an instruction to perform every destructive operation automatically. Current V2 applies write and destructive confirmation boundaries in the AWS operator layer.
 
-## Recommended bootstrap sequence for the broad model
+## If reproducing the historical V1 design
 
-1. Create a dedicated IAM user for GitHub bootstrap authentication.
-2. Store its access key and secret access key as repository secrets; never commit them.
-3. Create an assumable role such as `HighDirectorAwsAdmin`.
-4. Attach the desired broad policy to that role.
-5. Restrict the IAM user to `sts:AssumeRole` for that role wherever practical.
-6. In the GitHub workflow, load the bootstrap credentials.
-7. Call `aws sts assume-role`.
-8. mask the returned access key, secret key and session token;
-9. export the temporary credentials for the remainder of the job;
-10. verify the caller identity before making changes;
-11. perform the intended AWS operation;
-12. leave safe/non-mutating workflow defaults in place after the run.
+For a new independent system, choose AWS authority deliberately rather than copying this page blindly.
 
-## Do not confuse this with a direct AWS GPT integration
+A narrow role remains appropriate when the workload is tightly bounded. A broad operator role may be appropriate when broad AWS administration is explicitly intended and the owner accepts the resulting authority.
 
-The current High Director AWS operator capability is not:
+Do not add broad AWS permissions to the GitHub-wrapper Lambda execution role merely for convenience. The GitHub wrapper and the AWS operator remain separate trust paths.
 
-- an AWS MCP server connected directly to ChatGPT;
-- a third GPT Builder Action;
-- an AWS SDK running inside the GPT;
-- an extension of the GitHub wrapper Lambda's own execution role.
+## Current production reference
 
-The GitHub wrapper remains a GitHub integration. AWS administration happens in a separate GitHub Actions job after that job authenticates to AWS.
+For current High Director V2 operation, use:
 
-## Future alternatives
+- [High Director V2 AWS Operator Capability]({{ '/docs/high-director/aws-operator-capability/' | relative_url }})
+- [High Director V2 Capability and Component Inventory]({{ '/docs/high-director/capability-component-inventory/' | relative_url }})
+- [High Director V2 Runtime Architecture]({{ '/projects/high-director/runtime-architecture/' | relative_url }})
+- [General_Director repository documentation]({{ '/projects/repositories/general-director/' | relative_url }})
 
-A direct managed AWS MCP connection may be preferable later if the ChatGPT workspace supports the required write-capable MCP mode and the operator wants to reduce reliance on bespoke GitHub workflows.
-
-A separate narrow AWS-control Action/Lambda also remains valid when direct AWS tools are required but broad GitHub-driven administration is not acceptable.
-
-Do not add broad AWS permissions to the existing GitHub-wrapper Lambda execution role merely for convenience. Keep the GitHub wrapper backend and the AWS operator runtime as separate trust paths.
-
-## Canonical production reference
-
-See [High Director AWS Operator Capability]({{ '/docs/high-director/aws-operator-capability/' | relative_url }}) for the verified production implementation and [High Director Capability and Component Inventory]({{ '/projects/high-director/capability-component-inventory/' | relative_url }}) for its current evidence classification.
+The detailed cutover evidence is canonical in `General_Director/migration/HIGH-DIRECTOR-V2-CUTOVER-2026-12-06.md`.
