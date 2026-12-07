@@ -1,151 +1,161 @@
 ---
-title: High Director Capability and Component Inventory
-summary: Evidence-classified inventory of High Director capabilities, components, verification status, and remaining known limitations.
+title: High Director V2 Capability and Component Inventory
+summary: Current inventory of High Director V2 capabilities, General Director components, execution paths, verification status, and remaining optional expansion areas.
 section: high-director
 doc_type: agent
 status: active
 created: 2026-08-06
-updated: 2026-09-26
-last_verified: 2026-09-26
+updated: 2026-12-06
+last_verified: 2026-12-06
 order: 17
 ---
 
-# High Director Capability and Component Inventory
+# High Director V2 Capability and Component Inventory
+
 ## Purpose
 
-This page is the canonical capability/component inventory for High Director. It separates authoritative GPT configuration, Action contracts, Lambda implementation, live AWS configuration, later AWS operator extensions, observed runtime behavior, and remaining known limitations.
+This page summarizes the current callable capability surface and the major components supporting High Director V2. Durable implementation details and cutover evidence remain canonical in `General_Director` and the relevant source repositories.
 
 ## Capability inventory
-| Capability | Evidence status | Evidence | Current boundary |
-|---|---|---|---|
-| Data-pipeline/infrastructure design and troubleshooting assistance | User-supplied authoritative GPT instructions | GPT Instructions supplied 2026-08-06 | Instructional purpose verified; execution depends on configured tools |
-| Python, GitHub, YAML, Appsmith, Power BI, Power Automate, and AWS assistance | User-supplied authoritative GPT instructions | GPT Instructions | Intended assistance areas; not all are direct integrations |
-| GitHub repository/file/branch/PR/workflow/variable/secret operations | User-supplied Action schema + Lambda source | Current GPT schema v0.2.1 and `src/app.py` v0.3.0 | GPT exposes 28 operations; Lambda implements a broader 31-route surface |
-| GitHub Action API-key authentication | User-supplied Action schema + Lambda source + live AWS config | `X-API-Key` matched against live `APP_API_KEY` environment-variable key | Key value/storage/rotation intentionally unpublished/unverified |
-| Single-owner GitHub scoping | User-supplied GPT instructions + Lambda source + live AWS config | `GITHUB_OWNER` backend env var present; slash-containing repo names rejected | Current owner value intentionally unpublished |
-| GitHub REST authentication | User-supplied Lambda source + live AWS config | `GITHUB_TOKEN` environment-variable key present; code sends Bearer token | Actual PAT permissions/rotation unverified |
-| Public Lambda Function URL transport | User-supplied live AWS config | `Auth type: NONE`, `BUFFERED`, CORS not enabled | App-level API key remains the effective request gate |
-| Gmail profile/search/read/attachment/send operations | User-supplied Google Workspace Action + OAuth config | Five Gmail operations; scopes `gmail.readonly` and `gmail.send` | Token storage/refresh and connected account identity unverified |
-| Google Calendar list/read/create/update/delete/move operations | User-supplied Google Workspace Action + OAuth config | Seven Calendar operations; scopes `calendar.events` and `calendar.calendarlist.readonly` | Token storage/refresh and connected account identity unverified |
-| Inspect/update `eirepolitic.github.io` and manage PRs/workflows | Observable runtime evidence | Successfully exercised throughout initiative | Backend credential values remain private |
-| Broad AWS administration through GitHub Actions | Verified implementation + observable runtime evidence | `github_aws_bootstrap.yml`, deployment workflow, successful STS role assumption and AWS deployments on 2026-09-26 | Indirect through GitHub Actions rather than a direct GPT Action; subject to account-level controls and project approval gates |
-| Assume temporary AWS administrator sessions | Verified implementation + observable runtime evidence | dedicated GitHub deployer -> `sts:AssumeRole` -> `HighDirectorAwsAdmin` | Role carries AWS-managed `AdministratorAccess`; one-hour default session |
-| Programmatically select AWS workflow operations | Verified implementation | repository variable `HIGH_DIRECTOR_AWS_OPERATION` | Used when workflow dispatch tool cannot pass inputs; safe resting value is `infrastructure-status` |
-| Verify GitHub Pages deployments | Observable runtime evidence | Successfully exercised during documentation initiative | GitHub Pages platform internals external |
-| Maintain/troubleshoot/handoff High Director documentation | Verified documentation implementation | Canonical runbooks, plan, validator, source inventory, verification records | Some external recovery/monitoring procedures remain explicitly unverified |
 
-## Component inventory
-| Component | Status | What is verified | What remains unknown |
-|---|---|---|---|
-| High Director GPT configuration | User-supplied authoritative source | Name, description, complete Instructions, conversation starters, recommended model, visible Knowledge state, 2 configured Actions | Capability toggles; hidden platform configuration |
-| `eirepolitic.github.io` documentation repository | Verified implementation | Structure, Jekyll config, documentation, templates, validator workflow, source snapshots | No material documentation-site gap identified |
-| GitHub GPT Wrapper Action contract | User-supplied authoritative source | OpenAPI 3.1.0, current API version 0.2.1, 28 operation IDs/routes, request/response schemas, API-key auth, Lambda Function URL server | Current Action schema does not expose all Lambda routes |
-| GitHub wrapper Lambda application | User-supplied authoritative source package | FastAPI/Mangum `src/app.py` v0.3.0, 31 routes, GitHub REST calls, error handling, secret encryption | Monitoring/rollback automation; physical function-name confirmation |
-| GitHub wrapper live Lambda runtime | User-supplied authoritative live AWS config | Python 3.13, handler `src.app.handler`, architecture `x86_64`, runtime updates `Auto` | Live memory/timeout not separately supplied |
-| GitHub wrapper Function URL | User-supplied authoritative live AWS config | Public URL, AWS auth `NONE`, invoke mode `BUFFERED`, CORS not enabled | Resource-policy details, perimeter/monitoring controls |
-| GitHub wrapper environment contract | Source + live AWS config | Live keys `APP_API_KEY`, `BRANCH_PREFIX`, `DEFAULT_BASE_BRANCH`, `GITHUB_OWNER`, `GITHUB_TOKEN` | Values intentionally unpublished; rotation/lifecycle procedures |
-| GitHub wrapper execution role | User-supplied authoritative live IAM config | Role name and visible `AWSLambdaBasicExecutionRole`; trust principal `lambda.amazonaws.com` | Complete attached/inline policy inventory beyond supplied view |
-| GitHub backend credential model | User-supplied authoritative source package | `GITHUB_TOKEN` used as Bearer token; template/README describe fine-grained GitHub PAT | Actual granted permissions, token storage/rotation |
-| Google Workspace Action | User-supplied authoritative Action/OAuth config | OpenAPI 3.1.0, `Google Workspace API` v1.2.0, OAuth, 12 Gmail/Calendar operations, Google auth/token endpoints, four explicit scopes | Client identity, token lifecycle, connected account, consent/admin configuration |
-| High Director AWS bootstrap | Verified repository implementation | creates `HighDirectorAwsAdmin` and grants the dedicated GitHub deployer permission to assume it | AWS account ID and secret credential values intentionally unpublished |
-| `HighDirectorAwsAdmin` | Verified repository implementation + runtime evidence | trusted by dedicated GitHub deployer user; AWS-managed `AdministratorAccess`; temporary STS sessions | Higher-level organization controls and root-only restrictions are account/platform concerns |
-| GitHub AWS operations workflow | Verified repository implementation + runtime evidence | assumes admin role, masks STS credentials, verifies identity, performs selected AWS operations | Current explicit operation menu is narrower than the role's AWS authority; new operations can be added through repository workflows |
-| Runtime architecture/data flows | Verified consolidated documentation | Trust paths, GitHub/AWS/Google flows, secret flow, documentation-control flow | Platform-internal behavior not exposed by authoritative sources |
-| Operations/troubleshooting/handoff | Verified documentation derived from authoritative implementation + exercised docs workflow | Normal maintenance, source-derived deploy procedure, failure triage, evidence capture, continuation | Automated rollback and some credential lifecycle procedures remain incomplete |
-| Documentation validation workflow | Verified implementation | `.github/workflows/validate-documentation.yml` and successful runs | GitHub-hosted runner internals |
-| GitHub Pages publication path | Verified operational behavior | Repeated successful builds/deployments after merged PRs | GitHub-hosted platform internals |
-| API Gateway integration | Not established | GitHub Action and SAM/live configuration use Lambda Function URL directly | Whether a future/other High Director component uses API Gateway |
+| Capability | Status | Current implementation |
+|---|---|---|
+| Repository/file/branch/PR/workflow GitHub operations | Live-proven | Existing AWS Lambda-backed GitHub integration; 28 migrated GitHub tools retained in V2 |
+| GitHub owner scoping | Active | Owner configured in backend; callers pass repository name only |
+| GitHub workflow dispatch with exact run correlation | Live-proven | Authenticated `/director/workflows/{repo}/{workflow_id}/dispatch` endpoint returns the exact `workflow_run_id` |
+| Workflow artifact retrieval | Live-proven | Authenticated Lambda endpoint returns parsed result JSON for the matching GitHub Actions artifact |
+| AWS inventory and STS identity | Live-proven | GitHub Actions → STS AssumeRole → `HighDirectorAwsAdmin` |
+| Lambda reads | Live-proven | Function/configuration inspection through typed AWS tools |
+| Lambda configuration writes | Live-proven | Typed operation supports description, memory, timeout, revision ID, and complete environment replacement |
+| Lambda code deployment | Live-proven | S3-backed `update_function_code` path tested end-to-end using disposable infrastructure |
+| IAM inspection | Available | Role and attached-policy inspection tools |
+| DynamoDB inspection and writes | Live-proven | Typed reads/writes plus `aws_execute` fallback |
+| EventBridge Scheduler inspection/writes | Typed capability published | Typed create/update/delete wrappers; read path live-proven; mutations mock-tested during cutover |
+| EventBridge rule/target writes | Live-proven | Rule mutation tested using disposable resources |
+| CloudWatch log filtering | Live-proven | Bounded filter-log-events path |
+| S3 bucket/object operations | Live-proven | Bucket listing, object writes/deletes, and bounded object-body reads |
+| Broad AWS operations | Active | `aws_execute` uses boto3 under the existing `HighDirectorAwsAdmin` role for services/actions not yet wrapped |
+| Gmail/Calendar operations | Separate integration | Google Workspace OAuth integration; authentication state is independent from GitHub/AWS |
+| Repository standards/documentation governance | Active | `General_Director/director-pack/` and Repository Standard V1 |
 
-## AWS authority model added 2026-09-26
+## Current typed AWS write surface
 
-The original GPT Builder configuration remains a two-Action design. Broad AWS authority was added later through the GitHub path:
+### Lambda
+
+- `aws_update_lambda_configuration`
+- `aws_update_lambda_code`
+- `aws_update_lambda_code_from_s3`
+- `aws_publish_lambda_version`
+- `aws_update_lambda_alias`
+
+### DynamoDB
+
+- `aws_put_dynamodb_item`
+- `aws_update_dynamodb_item`
+- `aws_delete_dynamodb_item`
+- `aws_batch_write_dynamodb_items`
+- `aws_update_dynamodb_table`
+
+### EventBridge Scheduler
+
+- `aws_create_scheduler_schedule`
+- `aws_update_scheduler_schedule`
+- `aws_delete_scheduler_schedule`
+
+### EventBridge
+
+- `aws_put_eventbridge_rule`
+- `aws_put_eventbridge_targets`
+- `aws_remove_eventbridge_targets`
+- `aws_delete_eventbridge_rule`
+- `aws_enable_eventbridge_rule`
+- `aws_disable_eventbridge_rule`
+
+### S3
+
+- `aws_put_s3_object`
+- `aws_copy_s3_object`
+- `aws_delete_s3_object`
+
+`aws_execute` remains available for broader boto3 operations.
+
+## Core component inventory
+
+| Component | Current status | Canonical source |
+|---|---|---|
+| High Director V2 Site/Plugin | Primary operational interface | Current owner-only Site state plus `General_Director` adapter/cutover docs |
+| General Director Core | Active/canonical | `General_Director/core/` |
+| Reusable workflows | Active/canonical | `General_Director/workflows/` |
+| Repository Standard V1 | Active | `General_Director/director-pack/` |
+| ChatGPT adapter/capability maps | Active | `General_Director/adapters/chatgpt/` |
+| GitHub wrapper Lambda | Active shared backend | Existing Lambda wrapper source/runtime plus V2 helper routes |
+| Exact workflow dispatch helper | Active/live-proven | `General_Director/execution_plane/workflow_dispatcher.py` and shared Lambda deployment |
+| Artifact retrieval helper | Active/live-proven | `General_Director/execution_plane/artifact_reader.py` and shared Lambda deployment |
+| AWS operator | Active/live-proven | `eirepolitic-data-pipeline/scripts/high_director_aws_operator.py` |
+| AWS operator workflow | Active/live-proven | `eirepolitic-data-pipeline/.github/workflows/high_director_aws_operator.yml` |
+| `HighDirectorAwsAdmin` | Active | Existing AWS role assumed by GitHub Actions |
+| Google Workspace integration | Separate integration | Google OAuth/Gmail/Calendar connector state |
+| Public documentation site | Summary/presentation layer | `warrengleeson.github.io` |
+| V1 Custom GPT configuration | Historical/fallback | Retained V1 documentation and original Builder records |
+
+## Proven AWS execution path
 
 ```text
-High Director
-  -> GitHub Action
-  -> GitHub Actions workflow
-  -> dedicated deployer IAM user
-  -> sts:AssumeRole
-  -> HighDirectorAwsAdmin
-  -> temporary STS credentials
-  -> AWS APIs
+High Director V2
+  → authenticated exact workflow dispatch
+  → exact workflow_run_id
+  → GitHub Actions
+  → STS AssumeRole
+  → HighDirectorAwsAdmin
+  → AWS APIs
+  → result artifact
+  → authenticated Lambda artifact retrieval
+  → parsed JSON returned to chat
 ```
 
-Verified end-to-end operations include:
+The old "find the single new run" workaround is retired. The Site polls only the exact run returned by dispatch and can resume a pending call by run ID without dispatching again.
 
-- AWS identity/status inspection;
-- CloudFormation deployment of a DynamoDB publication ledger;
-- CloudFormation deployment of EventBridge Scheduler, SQS and CloudWatch support resources;
-- read-only invocation of the Instagram publisher Lambda healthcheck.
+## Live validation summary
 
-See [High Director AWS Operator Capability]({{ '/docs/high-director/aws-operator-capability/' | relative_url }}).
+The V2 cutover record includes successful live validation for:
 
-## Verified Google OAuth boundary
+- AWS inventory;
+- Lambda inspection;
+- DynamoDB inspection;
+- Scheduler inspection;
+- CloudWatch log filtering;
+- S3 bucket listing;
+- typed Lambda configuration write;
+- DynamoDB disposable write/read/cleanup;
+- EventBridge disposable create/read/delete;
+- S3 disposable write/metadata/delete;
+- bounded S3 object-body read;
+- S3-backed Lambda code deployment on a disposable function.
 
-Authorization URL:
+Canonical run IDs and validation details are maintained in `General_Director/migration/HIGH-DIRECTOR-V2-CUTOVER-2026-12-06.md`.
 
-```text
-https://accounts.google.com/o/oauth2/v2/auth
-```
+## Important operational boundaries
 
-Token URL:
+- V2 is primary; V1 remains fallback/reference and is not deleted or disabled.
+- The existing AWS path should be reused rather than creating a second auth architecture.
+- Lambda environment updates replace the complete environment map; use a current revision ID and an authoritative full map.
+- Generic `aws_execute` writes require write confirmation; destructive delete/remove/terminate-style actions require additional destructive confirmation.
+- Google Workspace authentication is separate and should not block unrelated GitHub/AWS work.
+- Existing AWS resource names containing `eirepolitic` remain intentionally unchanged after GitHub ownership migration.
 
-```text
-https://oauth2.googleapis.com/token
-```
+## Remaining capability expansion
 
-Token exchange method: default POST request.
+The migration is complete. Remaining gaps are optional typed wrappers or richer workflows for services such as:
 
-Configured scopes:
+- EC2;
+- IAM writes;
+- CloudFormation mutations;
+- CloudWatch configuration;
+- Secrets Manager;
+- other AWS services already reachable through `aws_execute` when role/API support permits.
 
-```text
-https://www.googleapis.com/auth/calendar.events
-https://www.googleapis.com/auth/calendar.calendarlist.readonly
-https://www.googleapis.com/auth/gmail.readonly
-https://www.googleapis.com/auth/gmail.send
-```
+These are enhancements, not cutover blockers.
 
-## Verified implementation drift
+## Historical V1 material
 
-- Lambda application: `0.3.0`.
-- Current GPT GitHub Action schema: `0.2.1`.
-- Bundled package OpenAPI: `0.2.0` and malformed as packaged.
-- Lambda exposes `/health`, branch deletion, and artifact metadata beyond the current GPT Action surface.
-- README says PR merge is unsupported, but Lambda v0.3.0 implements merge.
-- README says direct writes to the default branch should not occur, but apply endpoints do not technically enforce that restriction.
-- AWS administrative authority is broader than the explicit operation choices currently encoded in the Instagram deployment workflow; future AWS work can be added by editing/adding GitHub workflows.
-
-The current GPT schema remains the canonical callable GitHub Action contract; Lambda source remains canonical for backend behavior; the AWS operator page remains canonical for the later GitHub-to-AWS extension.
-
-## Source register
-| Authoritative source | Status |
-|---|---|
-| High Director GPT configuration and instructions | **Supplied and documented** |
-| Private Lambda-backed GitHub Action OpenAPI schema | **Supplied and documented** |
-| GitHub wrapper Lambda source/deployment package | **Supplied and documented** |
-| Live Lambda/IAM configuration | **Supplied and documented** |
-| Google Workspace Action OpenAPI schema | **Supplied and documented** |
-| Google Workspace OAuth endpoints/scopes | **Supplied and documented** |
-| `Eirepolitic-data-pipeline/infra/publishing/github_aws_bootstrap.yml` | **Verified repository implementation** |
-| `Eirepolitic-data-pipeline/.github/workflows/deploy_instagram_publisher_lambda.yml` | **Verified repository implementation and exercised runtime path** |
-
-## Known limitations
-
-- GPT Builder capability toggles were not visible in the supplied screenshots.
-- Live Lambda memory and timeout remain unverified from the console, though the SAM template declares 512 MB and 30 seconds.
-- API-key, GitHub-token, OAuth Client ID/Secret, OAuth token, and AWS credential values are intentionally not requested/published.
-- API-key and GitHub PAT rotation procedures are not verified.
-- Actual fine-grained GitHub PAT permissions are unverified.
-- Complete GitHub-wrapper execution-role policy inventory is not proven beyond supplied visible IAM evidence.
-- Function URL resource-policy, CloudWatch retention/alarms, WAF/rate limiting, retry/dead-letter, and other monitoring/perimeter controls are unverified unless separately documented.
-- Google OAuth token storage/refresh behavior, connected-account identity, reconnect/revocation, and consent/admin configuration are unverified.
-- The dedicated AWS deployer still authenticates to AWS with long-lived access keys before assuming `HighDirectorAwsAdmin`; credential rotation remains an operational responsibility.
-- `AdministratorAccess` intentionally permits sensitive IAM/Secrets Manager operations; project-specific approval gates and repository/workflow governance remain important controls.
-
-## Verification record
-
-Reviewed on 2026-09-26 using repository evidence, successful GitHub integration operations, authoritative GPT configuration, GitHub Action schema, GitHub wrapper Lambda package/live AWS configuration, Google Workspace Action/OAuth configuration, the merged High Director AWS bootstrap/workflow, and directly observed role-assumption/infrastructure deployment runs.
-
-## Initiative status
-
-Current phase status and the next safe development action are maintained only in `_docs/high-director/high-director-documentation-initiative-plan.md`.
+The original GPT Builder Action schemas, original GPT configuration snapshot, early Lambda wrapper notes, and browser-only build guide remain useful for fallback/recovery and architectural history. They should be read as V1 records, not as the current callable V2 contract.

@@ -1,411 +1,215 @@
 ---
-title: Troubleshoot and Hand Off High Director
-summary: Verified troubleshooting, recovery, evidence-capture, escalation, and continuation runbook for High Director and its GitHub/AWS/Google integrations.
+title: Troubleshoot and Hand Off High Director V2
+summary: Current troubleshooting, recovery, evidence-capture, and handoff runbook for High Director V2 and its GitHub, AWS, and Google integrations.
 section: runbooks
 doc_type: runbook
 status: active
 created: 2026-08-06
-updated: 2026-08-06
-last_verified: 2026-08-06
+updated: 2026-12-06
+last_verified: 2026-12-06
 owner: High Director
 order: 61
 permalink: /projects/runbooks/high-director-troubleshooting-and-handoff/
 tags:
   - high-director
+  - general-director
   - troubleshooting
   - handoff
   - recovery
 ---
 
-# Troubleshoot and Hand Off High Director
+# Troubleshoot and Hand Off High Director V2
 
 ## Purpose
 
-Use this runbook to diagnose verified High Director failure modes, preserve useful evidence safely, avoid security shortcuts, and hand work to another capable agent/developer without relying on conversation history.
+Use this runbook to diagnose High Director V2 failures without falling back to obsolete V1 assumptions.
 
-This runbook does not authorize architecture, security, cost, access-control, credential, OAuth-scope, IAM-policy, or irreversible changes. Stop for an explicit decision before making those changes.
+Start from the failing execution path, inspect live state, preserve safe evidence, and avoid redispatching or mutating resources unnecessarily.
 
-## Source of Truth
+## Source of truth
 
-Start from these canonical documents:
+Start with:
 
-- `_docs/high-director/high-director-documentation-initiative-plan.md`
-- `_docs/high-director/runtime-architecture.md`
-- `_docs/high-director/data-flows.md`
-- `_docs/high-director/security-configuration-reference.md`
-- `_docs/high-director/github-integration.md`
-- `_docs/high-director/github-action-openapi-schema.md`
-- `_docs/high-director/github-wrapper-lambda.md`
-- `_docs/high-director/github-wrapper-live-aws-configuration.md`
-- `_docs/high-director/google-workspace-action.md`
-- `_docs/runbooks/high-director-operations-and-deployment.md`
+- `General_Director/DIRECTOR.md`
+- `General_Director/migration/HIGH-DIRECTOR-V2-CUTOVER-2026-12-06.md`
+- the relevant source repository/workflow
+- the current live GitHub/AWS/ChatGPT/Google state
 
-Where implementation sources disagree, use the hierarchy documented in the security/configuration reference: live configuration, then current Action schema, then application source, then deployment template, then README/starter guidance.
+Use public-site V1 pages only for historical/fallback diagnosis.
 
-## Immediate Safety Rules
+## Immediate rules
 
-Before troubleshooting:
+1. Do not paste or publish credentials, API keys, tokens, signed URLs, or private user data.
+2. Do not create a second AWS auth path as a troubleshooting shortcut.
+3. Do not redispatch an AWS operation if an exact workflow run ID already exists; resume/poll that run.
+4. Stop repeated writes if the mutation outcome is uncertain.
+5. Separate GitHub, AWS, and Google Workspace failures; they use different trust paths.
+6. Preserve run IDs, workflow IDs, repository names, PR numbers, commit SHAs, timestamps, and sanitized error messages.
 
-1. Do not paste or publish `APP_API_KEY`, `GITHUB_TOKEN`, OAuth Client Secret, access/refresh tokens, AWS credentials, private Function URL hostname, private email/calendar content, or GitHub Actions secret plaintext.
-2. Do not weaken Function URL auth, IAM, OAuth scopes, GitHub token permissions, or repository protections as a diagnostic shortcut.
-3. Stop write-capable operations if the failure could cause duplicate email/calendar changes, direct repository writes, unintended merges, workflow state changes, or secret mutation.
-4. Preserve exact error status, operation ID, route, workflow/run ID, PR number, branch, commit SHA, and timestamp where safe.
-5. Separate observed evidence from inference.
+## Triage order
 
-## Triage Order
+1. Identify the user-visible operation that failed.
+2. Identify the path: GitHub, AWS, Google Workspace, or public documentation.
+3. Inspect the exact returned status/error first.
+4. Check live workflow/run state before retrying.
+5. Use low-risk reads to establish current state.
+6. Apply the smallest corrective action that preserves working behavior.
+7. Update canonical documentation only if the durable architecture/behavior changed.
 
-Use this order to avoid chasing the wrong layer:
+## GitHub failures
 
-1. identify the failing user-visible operation;
-2. identify which trust path is involved: GitHub/AWS or Google Workspace;
-3. inspect the exact returned error/status first;
-4. verify the current Action contract still contains the intended operation;
-5. verify the relevant live configuration/source boundary;
-6. retry only low-risk reads unless the user has confirmed a write;
-7. capture evidence and stop if the next step requires credential, IAM, OAuth-scope, architecture, or access-control changes.
+### Repository not found / 404
 
-## GitHub Action Failures
+Check repository name only. Do not add an owner prefix; the owner is configured in the backend.
 
-### 401 unauthorized
+If a 404 occurs:
 
-Meaning: the Lambda application rejected the `X-API-Key` value.
+1. retry with repository name only;
+2. verify branch/path/workflow/PR identifiers;
+3. distinguish stale old-owner references from a genuine missing repository;
+4. do not assume the repository itself is missing until live GitHub state confirms it.
 
-Safe checks:
+### GitHub backend/API errors
 
-1. Confirm the GPT Action authentication type is API Key.
-2. Confirm the header name remains `X-API-Key` in the current schema.
-3. In AWS Lambda, confirm the environment-variable key `APP_API_KEY` exists without exposing its value.
-4. Confirm the Function URL still targets the intended wrapper.
-5. Do not paste or compare secret values in chat/documentation.
+Preserve the exact upstream status/message. Do not guess that repository formatting, permissions, or token scope caused the failure unless the response supports that conclusion.
 
-Escalation boundary: changing/rotating the API key is a security/credential operation and requires an explicit decision.
+### PR/merge/workflow failures
 
-### 400 repo-name error
+Inspect current PR/workflow state before retrying. Avoid repeated merge or dispatch attempts when branch protection, conflicts, required checks, or an existing run explain the failure.
 
-The backend deliberately rejects `owner/repo`.
+## AWS dispatch failures
 
-Use repository name only, for example:
+The current flow must return an exact `workflow_run_id`.
 
-```text
-eirepolitic.github.io
-```
+If dispatch fails:
 
-Do not ask for the owner name; owner is configured in `GITHUB_OWNER`.
+1. verify the authenticated helper endpoint is reachable;
+2. verify repository/workflow/ref/structured input values;
+3. do not revert to "find the single new run" inference;
+4. preserve the HTTP/status response and workflow ID;
+5. if no run ID was returned, confirm whether GitHub created a run before redispatching.
 
-### 404 not found
+## AWS run failures
 
-Check, in order:
+Given an exact run ID:
 
-1. repository name;
-2. file/path/ref/branch/workflow/run/PR identifier;
-3. whether the target exists in the configured single-owner GitHub scope;
-4. whether the current Action operation/path matches the documented schema.
+1. inspect that run only;
+2. inspect jobs/steps;
+3. distinguish AWS authentication/role-assumption failure from operator/API failure;
+4. preserve sanitized AWS error output;
+5. retry only after identifying whether the previous operation could have mutated state.
 
-Do not assume authentication failure from a 404 without supporting evidence.
+## Artifact retrieval failures
 
-### 422 validation error
+If the AWS workflow succeeded but the result cannot be returned:
 
-The wrapper/Pydantic/FastAPI rejected input structure.
+1. list artifacts for the exact run;
+2. confirm the expected High Director result artifact exists;
+3. call the authenticated artifact endpoint using the artifact ID;
+4. distinguish artifact expiration/missing artifact from authentication or JSON-parse failure;
+5. do not fall back to unauthenticated archive URLs.
 
-Check the current Action schema for required fields, enums, types, and path/query/body placement. Preserve the returned validation details; do not reconstruct request fields from memory.
+## S3 body-read failures
 
-### 502 `github_transport_error`
+The operator supports bounded serialization of `StreamingBody` and `StreamingChecksumBody` values.
 
-The wrapper could not complete transport to GitHub.
+If `get_object` body retrieval fails:
 
-Safe response:
+1. verify the current operator version includes streaming serialization;
+2. confirm object size/content type and that the object exists;
+3. remember only the first 1 MiB is returned;
+4. expect UTF-8 text or base64 binary output;
+5. use metadata/head-object checks to separate serialization issues from S3 permission/object issues.
 
-1. stop risky writes;
-2. preserve status/error details;
-3. retry a low-risk read once if appropriate;
-4. if persistent, inspect AWS/Lambda operational evidence when available.
+## Lambda configuration write failures
 
-Monitoring/logging configuration is not fully documented, so do not claim CloudWatch evidence exists until verified.
+For typed Lambda updates:
 
-### 504 `github_timeout`
+- verify the function name;
+- read the latest configuration first;
+- use the current revision ID where required;
+- for environment replacement, obtain the complete intended map from an authoritative source;
+- if AWS reports a revision conflict, reread current state rather than forcing the write.
 
-The wrapper timed out waiting for GitHub.
+Do not reconstruct redacted environment values from memory.
 
-The application default request timeout is `30` seconds unless configured otherwise. Retry only a low-risk read. Do not increase timeout or change infrastructure without a design/cost decision.
+## Lambda code deployment failures
 
-### `github_error` with upstream GitHub status
+For S3-backed deployment:
 
-Treat the upstream GitHub status/message as the immediate diagnostic. Do not guess that repository format, permissions, or token scope caused the failure unless the response supports it.
+1. verify the staged S3 package/key/version;
+2. verify function/update state before retrying;
+3. inspect `LastUpdateStatus` and related reason fields;
+4. use existing rollback/version procedures where available;
+5. do not test production deployment capability by changing production code unnecessarily.
 
-## GitHub Write-Safety Failures
+## DynamoDB/EventBridge/Scheduler/S3 mutation failures
 
-### Preview/apply mismatch
+If a write result is uncertain:
 
-Preview-before-write is an operating rule, not a server-enforced prerequisite.
+1. perform a read to establish actual current state;
+2. avoid blindly repeating create/put/update calls;
+3. for delete/remove operations, verify the target and destructive confirmation;
+4. clean up disposable test resources only after confirming what was created.
 
-If an apply call was made without the intended preview/approval:
+## Google Workspace failures
 
-1. stop further writes;
-2. inspect branch/commit/PR state;
-3. do not merge;
-4. correct through a focused branch/PR if needed;
-5. preserve the incident in documentation if it reveals a real runbook/control gap.
+Google OAuth is separate from GitHub/AWS.
 
-### Direct default-branch write risk
+If Gmail/Calendar authentication fails:
 
-The Lambda application does not technically prevent an explicitly selected existing default branch from being used by apply endpoints.
+- treat it as a connector/OAuth issue;
+- do not allow it to block unrelated GitHub/AWS work;
+- do not expose OAuth secrets/tokens;
+- preserve connector/API error details;
+- verify live account/auth state when Google operations are required.
 
-If a direct write may have occurred:
+If an email/calendar mutation outcome is uncertain, read current state before repeating the mutation.
 
-1. stop further writes;
-2. inspect the target branch and commit history;
-3. do not rewrite history automatically;
-4. use normal repository recovery/revert procedures through a reviewed PR where possible;
-5. treat changes to server-side enforcement as an architecture/security decision.
+## Documentation failures
 
-### PR merge failure
+### Validation failure
 
-Capture PR number, merge method, optional SHA, and returned GitHub error. Verify current PR state before retrying. Do not repeatedly retry merge when branch protection, conflicts, or required checks are unresolved.
+Do not merge. Inspect the documentation validation workflow, correct the specific defect, and rerun.
 
-### Workflow dispatch/enable/disable failure
+### Pages deployment failure
 
-Verify workflow ID/path and current workflow state. Dispatch only when explicitly requested. Enabling/disabling workflows is a write-capable control action; do not alter workflow state as a troubleshooting shortcut.
+Confirm the deployment corresponds to the merged commit SHA, inspect the failed build/deploy job, and fix through a focused PR.
 
-## AWS Lambda / Function URL Failures
+### Public/canonical mismatch
 
-Verified live baseline:
+Treat the repository-owned documentation as canonical. Update the public summary rather than changing canonical architecture to match a stale website page.
 
-```text
-Region: us-east-2
-Runtime: Python 3.13
-Handler: src.app.handler
-Architecture: x86_64
-Function URL auth: NONE
-Invoke mode: BUFFERED
-CORS: not enabled
-```
+## Handoff record
 
-Live environment-variable keys expected:
+Record:
 
-```text
-APP_API_KEY
-BRANCH_PREFIX
-DEFAULT_BASE_BRANCH
-GITHUB_OWNER
-GITHUB_TOKEN
-```
-
-### Lambda fails to initialize
-
-Source code raises at startup if `GITHUB_OWNER`, `GITHUB_TOKEN`, or `APP_API_KEY` is missing.
-
-Safe check: verify those variable names exist in the Lambda configuration. Do not reveal values.
-
-### Function URL unreachable or wrong endpoint
-
-Verify the live Function URL entry in AWS and the GPT Action server target. Do not publish the hostname. Changing Function URL auth/resource policy is a security/architecture change.
-
-### Runtime/handler drift
-
-Compare live AWS settings with:
-
-```text
-Runtime: Python 3.13
-Handler: src.app.handler
-```
-
-If they differ, record the drift first. Do not silently change live configuration or documentation until authoritative intended state is established.
-
-### IAM/execution-role issue
-
-Verified role:
-
-```text
-github-gpt-wrapper-GithubGptWrapperRole-6j2drFhUXMyo
-```
-
-Verified visible managed policy:
-
-```text
-AWSLambdaBasicExecutionRole
-```
-
-Verified trust principal:
-
-```text
-lambda.amazonaws.com
-```
-
-The evidence does not prove no additional policies exist. Do not remove/add policies or change trust relationships without an explicit security decision.
-
-## GitHub Secret-Write Failures
-
-The wrapper uses GitHub's Actions public key plus PyNaCl `SealedBox` before sending encrypted secret material.
-
-If `setSecret` fails:
-
-1. never request/read back an existing secret value;
-2. capture only status/error metadata;
-3. verify the target repository/name and GitHub API response;
-4. do not log or publish supplied plaintext;
-5. stop if remediation requires token-permission expansion or credential changes.
-
-## Google Workspace Failures
-
-Verified OAuth scopes:
-
-```text
-https://www.googleapis.com/auth/calendar.events
-https://www.googleapis.com/auth/calendar.calendarlist.readonly
-https://www.googleapis.com/auth/gmail.readonly
-https://www.googleapis.com/auth/gmail.send
-```
-
-Verified OAuth endpoints:
-
-```text
-Authorization: https://accounts.google.com/o/oauth2/v2/auth
-Token:         https://oauth2.googleapis.com/token
-Token exchange: default POST request
-```
-
-### Authentication/authorization failure
-
-Do not expose Client ID/Secret or tokens. Confirm only the non-secret OAuth endpoints/scopes and that the GPT Action authentication type is OAuth.
-
-Reconnect/revocation behavior is not fully verified. Do not invent a reconnect procedure or change scopes without authoritative configuration and explicit approval.
-
-### Gmail read/search failure
-
-Confirm the requested operation is one of:
-
-- `getGmailProfile`
-- `searchGmailMessages`
-- `getGmailMessage`
-- `getGmailAttachment`
-
-Preserve Google API error/status. Do not publish message bodies, attachments, authenticated email address, or account-specific identifiers while troubleshooting.
-
-### Email send failure
-
-`sendGmailMessage` requires explicit confirmation immediately before sending after showing To, Cc, Bcc, Subject, and body.
-
-If send state is uncertain:
-
-1. do not immediately resend;
-2. inspect safe evidence first (for example, returned error and later mailbox state if the user asks/authorizes inspection);
-3. avoid duplicate sends;
-4. preserve message/thread IDs only when technically necessary and safe.
-
-### Calendar create/update/delete/move failure
-
-All write-sensitive calendar operations require confirmation according to the Action descriptions.
-
-If outcome is uncertain:
-
-1. do not repeat the mutation blindly;
-2. retrieve/list the relevant event when appropriate;
-3. compare current event state with the intended change;
-4. retry only after confirming it will not duplicate or compound the mutation.
-
-## Documentation Pipeline Failures
-
-### Validation fails
-
-Do not merge. Inspect `Validate documentation` run/job/step, correct the documentation defect, rerun validation, and merge only after success.
-
-### Pages deployment fails
-
-Do not start the next major documentation step. Confirm the Pages run matches the merged commit SHA, inspect build/deploy job failure, and correct through a focused PR if repository changes are required.
-
-### Persistent plan is stale
-
-Treat `_docs/high-director/high-director-documentation-initiative-plan.md` as the authoritative continuation record. Update it through a focused PR after meaningful initiative progress.
-
-## Evidence Capture Checklist
-
-For a handoff or unresolved incident, record only safe metadata:
-
-- date/time;
-- affected component;
-- operation ID/action name;
-- repository name only (not owner/repo for this integration);
-- branch/PR/workflow/run IDs and commit SHA where relevant;
-- HTTP/error status and sanitized message;
-- expected vs observed behavior;
-- last known successful verification/deployment;
-- exact authoritative document/source consulted;
+- affected capability/path;
+- exact repository/workflow/run/PR identifiers;
+- sanitized error/status;
+- expected vs observed result;
+- current live state;
 - actions already attempted;
-- unresolved question;
+- unresolved issue;
 - next safe action;
-- whether a security/architecture/access-control decision is required.
+- whether a material architecture/security/production decision is still required.
 
-Never include secret values or private user data.
+Do not rely on conversation history when the repository contains the durable continuation state.
 
-## Handoff Procedure
+## V1 fallback
 
-A capable replacement agent/developer should proceed in this order:
+Use V1 only if V2 is unavailable and fallback is genuinely required. The original GPT Builder/OpenAPI documentation remains available for that purpose.
 
-1. Read `_docs/high-director/high-director-documentation-initiative-plan.md`.
-2. Read the canonical page for the component being changed/troubleshot.
-3. Check the latest merged PR and matching successful Pages deployment before assuming documented work is live.
-4. Preserve evidence classification: verified implementation, user-supplied authoritative source, observable runtime evidence, inference, historical behavior, planned work, unknown/unverified.
-5. Do not rely on conversation history when the documentation repository contains the source of truth.
-6. Request external source only when a concrete evidence gap blocks safe continuation; request one coherent source at a time.
-7. Sanitize supplied material before publication.
-8. Use a small focused branch/PR.
-9. Run documentation validation before merge.
-10. Confirm the resulting Pages deployment before the next major step.
+Do not silently switch the canonical architecture back to V1 while troubleshooting.
 
-## Recovery Boundaries
+## Completion criteria
 
-The following recovery procedures remain unverified or incomplete and must not be invented:
+Troubleshooting is complete when the issue is resolved or clearly bounded, current state is verified, no duplicate mutation risk remains, durable findings are documented in the canonical repository if needed, and any public summary affected by the change is synchronized.
 
-- automated Lambda rollback/version/alias recovery;
-- CloudWatch alarm/log-retention based incident response;
-- GitHub PAT rotation/recovery procedure;
-- `APP_API_KEY` rotation procedure;
-- Google OAuth reconnect/revocation procedure;
-- complete Lambda Function URL resource-policy recovery;
-- complete IAM policy inventory/recovery.
+## Related documents
 
-If one of these blocks work, request the relevant authoritative configuration/process from the user rather than guessing.
-
-## Known Monitoring Gaps
-
-Current documentation does not verify:
-
-- CloudWatch log retention;
-- CloudWatch alarms/metrics dashboards;
-- WAF or rate limiting;
-- Lambda dead-letter/retry configuration;
-- reserved concurrency;
-- GitHub token lifecycle monitoring;
-- Google OAuth audit/revocation monitoring.
-
-Do not describe these controls as present unless later authoritative evidence verifies them.
-
-## Completion Criteria
-
-A troubleshooting/handoff cycle is complete when:
-
-- the observed issue is resolved or explicitly bounded as unresolved;
-- no secret/private data was published;
-- any security/architecture decision is recorded before implementation;
-- canonical documentation reflects verified findings if behavior/configuration changed;
-- documentation validation passes;
-- documentation PR merges;
-- matching Pages deployment succeeds;
-- the persistent initiative plan is synchronized.
-
-## Related Documents
-
-- [Operate and Update High Director]({{ '/projects/runbooks/high-director-operations-and-deployment/' | relative_url }})
-- [High Director Security and Configuration Reference]({{ '/projects/high-director/security-configuration-reference/' | relative_url }})
-- [High Director Runtime Architecture]({{ '/projects/high-director/runtime-architecture/' | relative_url }})
-- [High Director Data Flows]({{ '/projects/high-director/data-flows/' | relative_url }})
-- [High Director GitHub Integration]({{ '/docs/high-director/github-integration/' | relative_url }})
-- [High Director GitHub Wrapper Lambda]({{ '/projects/high-director/github-wrapper-lambda/' | relative_url }})
-- [High Director Google Workspace Action]({{ '/projects/high-director/google-workspace-action/' | relative_url }})
-
-## Verification Record
-
-- Last verified: `2026-08-06`
-- Verified against: authoritative High Director configuration/source documents and observed GitHub documentation workflows
-- Verification scope: known failure modes, safe evidence collection, recovery boundaries, and continuation procedure
-- Known unverified recovery areas: credential rotation, Lambda rollback/versioning, Google OAuth reconnect/revocation, monitoring/alerting controls
+- [Operate and Update High Director V2]({{ '/projects/runbooks/high-director-operations-and-deployment/' | relative_url }})
+- [Runtime Architecture]({{ '/projects/high-director/runtime-architecture/' | relative_url }})
+- [Data Flows]({{ '/projects/high-director/data-flows/' | relative_url }})
+- [Security and Configuration Reference]({{ '/projects/high-director/security-configuration-reference/' | relative_url }})
+- [General_Director repository documentation]({{ '/projects/repositories/general-director/' | relative_url }})

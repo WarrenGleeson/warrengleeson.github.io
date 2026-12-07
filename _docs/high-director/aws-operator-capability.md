@@ -1,142 +1,156 @@
 ---
-title: High Director AWS Operator Capability
-summary: Verified broad AWS administration capability implemented through GitHub Actions, STS role assumption, temporary credentials, and the HighDirectorAwsAdmin role.
+title: High Director V2 AWS Operator Capability
+summary: Current AWS operating path for High Director V2 using exact GitHub Actions dispatch, HighDirectorAwsAdmin, result artifacts, and authenticated Lambda retrieval.
 section: high-director
 doc_type: agent
 status: active
 created: 2026-09-26
-updated: 2026-09-26
-last_verified: 2026-09-26
+updated: 2026-12-06
+last_verified: 2026-12-06
 owner: High Director
 order: 18
 permalink: /docs/high-director/aws-operator-capability/
 source_of_truth:
-  - Eirepolitic-data-pipeline/infra/publishing/github_aws_bootstrap.yml
-  - Eirepolitic-data-pipeline/.github/workflows/deploy_instagram_publisher_lambda.yml
+  - General_Director/migration/HIGH-DIRECTOR-V2-CUTOVER-2026-12-06.md
+  - eirepolitic-data-pipeline/scripts/high_director_aws_operator.py
+  - eirepolitic-data-pipeline/.github/workflows/high_director_aws_operator.yml
 ---
 
-# High Director AWS Operator Capability
+# High Director V2 AWS Operator Capability
 
-High Director has broad AWS administrative capability through GitHub Actions.
+High Director V2 has broad AWS operational capability through the existing GitHub Actions → `HighDirectorAwsAdmin` path.
 
-This capability is **not** a third GPT Builder Action and is **not** a direct AWS API connector inside ChatGPT. It is an operational path layered onto the existing GitHub integration.
+This is the current AWS execution architecture. The earlier repository-variable workaround used before exact workflow-run correlation is historical and should not be used as the normal V2 path.
 
 ## Runtime path
 
 ```text
-High Director
-  -> GitHub repository action
-  -> GitHub Actions workflow
-  -> dedicated IAM user credentials
-  -> sts:AssumeRole
-  -> HighDirectorAwsAdmin
-  -> temporary STS credentials
-  -> AWS APIs
+High Director V2
+  → authenticated exact workflow dispatch
+  → exact workflow_run_id
+  → GitHub Actions
+  → STS AssumeRole
+  → HighDirectorAwsAdmin
+  → AWS APIs
+  → result artifact
+  → authenticated Lambda artifact retrieval
+  → parsed result returned to ChatGPT
 ```
 
-The long-lived GitHub credentials remain attached to the dedicated IAM user:
+The Site polls only the exact run ID returned by dispatch. Pending operations can resume from that run ID without redispatching.
 
-`github-eirepolitic-instagram-deployer`
+## Authentication and role model
 
-That identity is used to assume:
+GitHub Actions uses the existing AWS credential path and assumes:
 
 `HighDirectorAwsAdmin`
 
-The role carries the AWS-managed policy:
+The role carries broad AWS administrative authority through the existing account configuration. AWS work is performed using temporary STS credentials after role assumption.
 
-`AdministratorAccess`
+No second AWS authentication architecture was introduced during the V2 migration.
 
-The resulting role session uses temporary STS credentials. The default session duration configured by the bootstrap is one hour.
+## Operator implementation
 
-## Bootstrap
+Canonical operator implementation:
 
-The one-time bootstrap is defined in:
+`eirepolitic-data-pipeline/scripts/high_director_aws_operator.py`
 
-`Eirepolitic-data-pipeline/infra/publishing/github_aws_bootstrap.yml`
+Canonical workflow:
 
-The bootstrap creates:
+`eirepolitic-data-pipeline/.github/workflows/high_director_aws_operator.yml`
 
-- `HighDirectorAwsAdmin`
-- a managed policy allowing the dedicated GitHub deployer user to call `sts:AssumeRole` on that role
+The workflow accepts structured inputs, runs the selected operation under `HighDirectorAwsAdmin`, writes a structured JSON result, and uploads that result as a GitHub Actions artifact.
 
-The role trust policy permits the dedicated deployer user to assume the role.
+The authenticated Lambda helper then retrieves and parses the matching artifact for the exact run.
 
-## Workflow control
+## Current read capability
 
-The initial broad-AWS workflow path is implemented in:
+Live-proven V2 read paths include:
 
-`Eirepolitic-data-pipeline/.github/workflows/deploy_instagram_publisher_lambda.yml`
+- AWS inventory and STS caller identity;
+- Lambda function/configuration inspection;
+- IAM role and attached-policy inspection;
+- DynamoDB table inspection;
+- EventBridge Scheduler inspection;
+- EventBridge rule inspection;
+- CloudWatch log filtering;
+- S3 bucket listing;
+- S3 object-body retrieval through bounded streaming serialization.
 
-That workflow:
+## Current write capability
 
-1. loads the existing dedicated GitHub AWS access-key pair;
-2. discovers the AWS account ID;
-3. assumes `HighDirectorAwsAdmin`;
-4. masks the returned temporary access key, secret key and session token;
-5. places those temporary credentials in the job environment;
-6. verifies the assumed-role identity;
-7. performs the selected AWS operation.
+High Director V2 exposes typed wrappers for common write operations in:
 
-The repository variable:
+- Lambda;
+- DynamoDB;
+- EventBridge Scheduler;
+- EventBridge;
+- S3.
 
-`HIGH_DIRECTOR_AWS_OPERATION`
+The generic `aws_execute` operation remains available for broader boto3 operations that do not yet have a dedicated typed wrapper.
 
-allows High Director to select an operation programmatically when the GitHub dispatch interface cannot pass workflow inputs directly.
+### Lambda
 
-The default resting value is intended to be the non-mutating:
+Typed configuration updates support:
 
-`infrastructure-status`
+- description;
+- memory size;
+- timeout;
+- revision ID;
+- complete environment replacement.
 
-## Verified operations
+Environment replacement follows AWS semantics: the complete environment map is replaced. A current revision ID is required for typed environment replacement.
 
-As of 2026-09-26, the following were verified end-to-end through the assumed admin role:
+Lambda code deployment supports staged S3 ZIPs and ECR image paths through the existing AWS API surface. S3-backed code deployment has been live-proven on disposable infrastructure.
 
-- AWS identity/status inspection
-- CloudFormation deployment of the Instagram publication ledger
-- CloudFormation deployment of EventBridge Scheduler/SQS/CloudWatch support resources
-- read-only invocation of the Instagram publisher Lambda healthcheck
+## Confirmation model
 
-This demonstrates that High Director can drive broad AWS work by creating or modifying repository workflows and dispatching them through the existing GitHub integration.
+The operator distinguishes normal writes from destructive writes.
 
-## Scope and limitations
+- Read-like operations do not require write confirmation.
+- Mutating operations require write confirmation.
+- Delete/remove/terminate/destroy-style operations require additional destructive confirmation.
 
-`AdministratorAccess` gives the assumed role broad permissions across AWS services and resources within the account, subject to higher-level AWS controls such as service control policies, account restrictions and root-only operations.
+These gates are application/workflow controls layered on top of the broad IAM authority of `HighDirectorAwsAdmin`.
 
-High Director therefore has the technical authority to perform most AWS engineering tasks that can be expressed through GitHub Actions and the AWS CLI/SDK.
+## Live validation
 
-This does **not** mean every destructive or production-sensitive action is automatically approved. Project-specific approval gates still apply independently of IAM capability.
+The V2 cutover included successful live validation for:
 
-For example, the Instagram publishing project still requires explicit Gate 4 approval before the first visible `/media_publish` operation and separate Gate 5 approval before general production scheduling/publishing enablement.
+- inventory and service inspection;
+- typed Lambda configuration write;
+- disposable DynamoDB write/read/cleanup;
+- disposable EventBridge rule create/read/delete;
+- disposable S3 write/read/delete;
+- bounded S3 streaming-body read;
+- S3-backed Lambda code deployment on a disposable Lambda.
 
-## Security implications
+Canonical run IDs and detailed results are recorded in:
 
-The broad role can manage IAM, Secrets Manager and other sensitive services. This is intentional.
+`General_Director/migration/HIGH-DIRECTOR-V2-CUTOVER-2026-12-06.md`
 
-The security boundary is therefore primarily:
+## Legacy behavior no longer current
 
-- control of the dedicated GitHub repository and workflows;
-- protection of the dedicated long-lived deployer credentials;
-- the `sts:AssumeRole` trust relationship;
-- GitHub branch/review protections;
-- project-specific approval gates;
-- AWS account-level controls above IAM where present.
+Earlier documentation described `HIGH_DIRECTOR_AWS_OPERATION` as the programmatic selector because the then-available workflow-dispatch interface could not pass structured inputs or return the exact run ID.
 
-Because the GitHub deployer still uses long-lived access keys for bootstrap authentication, those credentials should be rotated periodically and treated as high-value credentials even though actual AWS work is performed with temporary role sessions.
+That limitation is no longer current. High Director V2 uses structured workflow inputs and exact run correlation.
 
-## Relationship to the original GPT configuration
+The repository variable may remain for historical workflows, but it is not the current V2 orchestration contract.
 
-The original High Director GPT Builder record documented two Actions:
+## Scope and expansion
 
-- GitHub
-- Google Workspace
+`aws_execute` means the operational authority is broader than the currently published typed wrappers, subject to boto3/API support, the assumed role, account-level controls, and confirmation rules.
 
-That historical record remains correct.
+Additional typed wrappers for EC2, IAM writes, CloudFormation, CloudWatch configuration, Secrets Manager, or other services are optional capability expansion rather than migration blockers.
 
-The AWS operator capability is a later runtime extension implemented through the GitHub Action path. Documentation should not rewrite the original Builder configuration as though an AWS Action existed there.
+## Historical V1 relationship
 
-## Related Documents
+The original High Director V1 Custom GPT record documented GitHub and Google Workspace Actions. That historical record remains useful as fallback/reference material.
 
-- [High Director Overview]({{ '/projects/high-director/' | relative_url }})
-- [High Director Capability and Component Inventory]({{ '/projects/high-director/capability-component-inventory/' | relative_url }})
-- [High Director Security and Configuration Reference]({{ '/projects/high-director/security-configuration-reference/' | relative_url }})
-- [Additional AWS Capabilities Addendum]({{ '/docs/high-director/build-your-own/addendum-additional-aws-capabilities/' | relative_url }})
+AWS capability was added later through GitHub Actions and evolved into the current exact-run V2 operator path. Documentation should not reinterpret the original V1 Builder configuration as though it contained the current V2 AWS tool surface.
+
+## Related documents
+
+- [High Director V2 & General Director Overview]({{ '/projects/high-director/' | relative_url }})
+- [Capability and Component Inventory]({{ '/docs/high-director/capability-component-inventory/' | relative_url }})
+- [General_Director repository documentation]({{ '/projects/repositories/general-director/' | relative_url }})
