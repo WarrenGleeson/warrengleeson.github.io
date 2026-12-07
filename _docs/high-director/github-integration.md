@@ -1,203 +1,122 @@
 ---
-title: High Director GitHub Integration
-summary: Verified GitHub GPT Action contract, authentication declaration, operation surface, repository rules, documentation validation, and Pages deployment workflow.
+title: High Director V2 GitHub Integration
+summary: Current GitHub execution path for High Director V2, including repository addressing, migrated tool surface, exact workflow dispatch, and documentation workflow usage.
 section: high-director
 doc_type: agent
 status: active
 created: 2026-08-06
-updated: 2026-08-06
-last_verified: 2026-08-06
+updated: 2026-12-06
+last_verified: 2026-12-06
 order: 18
 ---
 
-# High Director GitHub Integration
+# High Director V2 GitHub Integration
 
 ## Purpose
 
-This page is the canonical source for the High Director GitHub integration behavior. The Action contract is now verified from a user-supplied authoritative OpenAPI schema; backend Lambda source, GitHub credential type, IAM, and secret storage remain unverified.
+This page summarizes the current GitHub integration used by High Director V2. The original V1 OpenAPI schema remains useful historical/fallback evidence, but current V2 capability is broader than that Builder-era contract alone.
 
 ## Repository addressing rule
 
-**User-supplied authoritative operating rule:** the GitHub owner is already configured in the backend. The Action must receive repository name only in the `repo` parameter.
+The GitHub owner is configured in the backend.
 
-For this documentation initiative:
+Pass repository name only, for example:
 
 ```text
-eirepolitic.github.io
+General_Director
+eirepolitic-data-pipeline
+Overlord
+warrengleeson.github.io
 ```
 
-Do not pass `owner/repo`.
+Do not pass `owner/repository`.
 
-## Authoritative Action identity
+## Current GitHub capability
 
-| Field | Verified value |
-|---|---|
-| OpenAPI title | `GitHub GPT Wrapper` |
-| OpenAPI version | `0.2.1` |
-| OpenAPI specification | `3.1.0` |
-| GPT authentication selection | `API Key` |
-| Security scheme | `ApiKeyAuth` |
-| API-key header | `X-API-Key` |
-| Server type | AWS Lambda Function URL; hostname redacted |
-| Operation count | `28` |
+V2 retains the migrated GitHub tool surface for:
 
-The complete sanitized authoritative schema is preserved in [High Director GitHub Action OpenAPI Schema]({{ '/projects/high-director/github-action-openapi-schema/' | relative_url }}).
+- repository/file reads and search;
+- file create/update/delete workflows;
+- branch operations;
+- pull-request lifecycle;
+- workflow listing/dispatch/inspection;
+- workflow run/job/log/artifact inspection;
+- Actions variables;
+- Actions secrets.
 
-## Operation groups
+The migration regression suite validated the 28 GitHub tools carried into V2.
 
-The schema defines operations for:
+## Backend path
 
-- reading files, repository trees, and repository search;
-- previewing and applying file creates/updates/deletes;
-- listing and creating branches;
-- listing, creating, reading, updating, closing, and merging pull requests;
-- listing workflows and workflow runs;
-- inspecting workflow runs, jobs, logs, and artifacts;
-- dispatching, enabling, and disabling workflows;
-- creating/updating/deleting GitHub Actions variables;
-- creating/updating/deleting GitHub Actions secrets.
+The existing AWS Lambda-backed GitHub wrapper remains in service.
 
-Exact operation IDs, HTTP methods, paths, request schemas, and response schemas are canonicalized in the OpenAPI-schema page rather than duplicated here.
+Current V2 also uses repository-owned helper routes in the shared Lambda execution plane for:
+
+- exact GitHub Actions workflow dispatch with returned `workflow_run_id`;
+- authenticated workflow artifact retrieval.
+
+Those helper routes support the AWS operator path without replacing the legacy GitHub REST/tool surface.
+
+## Exact workflow dispatch
+
+Current AWS orchestration uses:
+
+```text
+POST /director/workflows/{repo}/{workflow_id}/dispatch
+```
+
+with structured workflow inputs.
+
+The response includes the exact workflow run ID. V2 polls that exact run and can resume a pending operation by run ID rather than dispatching again.
+
+The old single-new-run inference workaround is retired.
+
+## Artifact retrieval
+
+After the AWS operator workflow completes, V2 locates the result artifact for the exact run and retrieves it through:
+
+```text
+GET /director/artifacts/{repo}/{artifact_id}
+```
+
+The helper returns parsed structured JSON through the authenticated Lambda path.
 
 ## Authentication boundary
 
-Verified client-to-wrapper authentication:
+The existing Lambda REST/helper paths use the established application API-key mechanism where applicable. Backend GitHub authentication and owner configuration remain server-side and must not be exposed in public documentation.
 
-```yaml
-security:
-  - ApiKeyAuth: []
+## Preferred repository-change flow
 
-components:
-  securitySchemes:
-    ApiKeyAuth:
-      type: apiKey
-      in: header
-      name: X-API-Key
-```
-
-This verifies only how the GPT Action authenticates to the wrapper. It does not establish:
-
-- the API-key value, storage, or rotation process;
-- Lambda Function URL AWS authorization mode;
-- how the wrapper authenticates to GitHub;
-- whether GitHub uses a PAT, GitHub App, installation token, or other credential;
-- IAM role/policy details.
-
-## Response contract
-
-The schema defines shared `SuccessResponse` and `ErrorResponse` objects.
-
-- success requires `ok: true` and may include `message` and object `result`;
-- errors require `error`, `message`, and integer `status`, and may include object `details`;
-- `setSecret` accepts `plaintext_value` and explicitly states that the secret value is not returned by the API.
-
-## Observed operation status
-
-The following schema-defined operations have been exercised successfully during this documentation initiative:
-
-- `getFile`
-- `listRepoTree`
-- `searchRepoContents`
-- `applyUpsertFile`
-- `createBranch`
-- `listPullRequests`
-- `createPullRequest`
-- `getPullRequest`
-- `mergePullRequest`
-- `listWorkflows`
-- `listWorkflowRuns`
-- `getWorkflowRun`
-- `listWorkflowRunJobs`
-- `dispatchWorkflow`
-
-Other schema-defined operations are configured but are not claimed as tested unless separately recorded.
-
-## Documentation validation workflow
-
-Verified repository path:
-
-```text
-.github/workflows/validate-documentation.yml
-```
-
-Workflow name:
-
-```text
-Validate documentation
-```
-
-Observed workflow ID on 2026-08-06:
-
-```text
-328299040
-```
-
-The workflow runs on `ubuntu-latest`, checks out the repository, configures Python 3.12, installs `PyYAML==6.0.2`, and runs:
-
-```text
-python scripts/validate_docs.py
-```
-
-The validator checks required metadata, allowed section/type/status values, dates, archive rules, permalinks, local references, and related-document references.
-
-## GitHub Pages deployment
-
-The repository exposes GitHub's managed Pages workflow as:
-
-```text
-name: pages-build-deployment
-path: dynamic/pages/pages-build-deployment
-workflow ID observed: 235033235
-```
-
-The documentation initiative treats a major phase as complete only after the Pages run for the merged commit finishes with `conclusion: success`.
-
-## Verified documentation change flow
-
-1. inspect authoritative evidence;
+1. inspect current files/state;
 2. create a focused branch;
-3. make the documentation change;
-4. open a focused PR;
-5. run/observe documentation validation;
-6. confirm validation succeeds;
-7. merge the PR;
-8. confirm the matching Pages deployment succeeds;
-9. begin the next major documentation step.
+3. apply the smallest change;
+4. open a pull request;
+5. inspect required CI/workflows;
+6. merge after checks pass;
+7. verify deployment/publication if relevant.
 
-## Failure handling
+Do not force-push or delete repository resources without explicit instruction.
 
-### Validation failure
+## Documentation repository workflow
 
-Do not merge. Inspect the failed validation step, correct the documentation defect, and rerun validation.
+For `warrengleeson.github.io`, public documentation changes should pass the repository documentation validator before merge and the resulting GitHub Pages deployment should be checked after merge.
 
-### Pages failure
+## V1 historical record
 
-Do not begin the next major documentation phase. Inspect the failed build/deploy job and correct through a focused PR if repository changes are needed.
+The original `GitHub GPT Wrapper` OpenAPI schema and GPT Builder Action configuration remain valuable fallback/reference material. They should not be treated as the complete current V2 capability contract.
 
-### GitHub integration call failure
+## Current source hierarchy
 
-Use the returned API/integration error as the immediate diagnostic. Do not guess that repository format is wrong unless the error explicitly says so.
+Prefer:
 
-## Security boundaries
+1. live GitHub state for transient facts;
+2. current Lambda/execution-plane source for backend behavior;
+3. `General_Director` capability maps and cutover evidence for durable V2 architecture;
+4. historical V1 OpenAPI/Builder pages for fallback/reference only.
 
-Verified:
+## Related documents
 
-- GPT-to-wrapper calls use an API key in `X-API-Key`;
-- the wrapper server is an AWS Lambda Function URL;
-- the owner is configured in the backend and is not passed in `repo`;
-- the Action is write-capable, including PR merge, workflow enable/disable, variable changes, and secret changes;
-- secret values must not be published;
-- the private Lambda hostname is intentionally omitted from this site.
-
-Still unverified:
-
-- Lambda source/handler/runtime;
-- API-key value/storage/rotation;
-- GitHub backend credential type and permissions;
-- IAM roles/policies/trust relationships;
-- logging/monitoring/rate limiting/WAF controls;
-- API Gateway use. The supplied schema points directly to a Lambda Function URL and does not itself establish API Gateway.
-
-## Verification record
-
-Verified on 2026-08-06 from repository workflow definitions, successful GitHub integration operations, and the user-supplied `GitHub GPT Wrapper` OpenAPI 3.1.0 schema version `0.2.1` with API-key authentication.
+- [High Director V2 & General Director Overview]({{ '/projects/high-director/' | relative_url }})
+- [Runtime Architecture]({{ '/projects/high-director/runtime-architecture/' | relative_url }})
+- [AWS Operator Capability]({{ '/docs/high-director/aws-operator-capability/' | relative_url }})
+- [General_Director repository documentation]({{ '/projects/repositories/general-director/' | relative_url }})
