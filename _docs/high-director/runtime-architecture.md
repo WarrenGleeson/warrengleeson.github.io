@@ -207,6 +207,6 @@ Do not infer that an unwrapped AWS service is unavailable if `aws_execute` and `
 ## Related documents
 
 - [High Director V2 & General Director Overview]({{ '/projects/high-director/' | relative_url }})
-- [Capability and Component Inventory]({{ '/projects/high-director/capability-component-inventory/' | relative_url }})
+- [Capability and Component Inventory]({{ '/docs/high-director/capability-component-inventory/' | relative_url }})
 - [AWS Operator Capability]({{ '/docs/high-director/aws-operator-capability/' | relative_url }})
 - [General_Director repository documentation]({{ '/projects/repositories/general-director/' | relative_url }})
