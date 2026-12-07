@@ -19,8 +19,8 @@
   description: Important technical choices, alternatives, and consequences.
   order: 50
 - id: high-director
-  title: High Director
-  description: High Director configuration, capabilities, integrations, runtime architecture, security boundaries, implementation references, and verification.
+  title: High Director V2 & General Director
+  description: Current High Director V2 operational architecture, General Director canonical sources, integrations, capabilities, security boundaries, runbooks, and verification.
   order: 60
 - id: notes
   title: Notes
