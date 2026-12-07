@@ -8,7 +8,6 @@ created: 2026-08-06
 updated: 2026-12-06
 last_verified: 2026-12-06
 order: 17
-permalink: /projects/high-director/capability-component-inventory/
 ---
 
 # High Director V2 Capability and Component Inventory
