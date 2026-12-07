@@ -152,5 +152,5 @@ AWS capability was added later through GitHub Actions and evolved into the curre
 ## Related documents
 
 - [High Director V2 & General Director Overview]({{ '/projects/high-director/' | relative_url }})
-- [Capability and Component Inventory]({{ '/projects/high-director/capability-component-inventory/' | relative_url }})
+- [Capability and Component Inventory]({{ '/docs/high-director/capability-component-inventory/' | relative_url }})
 - [General_Director repository documentation]({{ '/projects/repositories/general-director/' | relative_url }})
