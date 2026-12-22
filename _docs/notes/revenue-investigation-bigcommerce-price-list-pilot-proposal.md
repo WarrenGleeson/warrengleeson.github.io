@@ -1,6 +1,6 @@
 ---
 title: BigCommerce Price-List Simulator — Private Pilot Proposal
-summary: Approval-gated, zero-spend technical sprint and conditional behavioral/commercial gates for the strongest MoneyMaker opportunity.
+summary: Paused conditional proposal for a separate private BigCommerce pilot; broad portfolio validation takes priority.
 section: notes
 doc_type: note
 status: active
@@ -17,9 +17,11 @@ tags: [revenue-investigation, moneymaker, bigcommerce, validation, stage-5-propo
 
 ## Approval boundary
 
+**Status — PAUSED (2026-12-22):** Owner direction is broader zero-spend commercial research across many ideas before any pilot. The [zero-spend portfolio validation programme](/projects/notes/revenue-investigation-zero-spend-portfolio-validation/) supersedes this proposal's earlier approval request. Neither Gate A nor later gates are authorized. Retained as a historical conditional option for comparative review.
+
 W38-2 is the only opportunity from the [shortlist refresh](/projects/notes/revenue-investigation-shortlist-evidence-refresh/) designated for conditional private-pilot planning. This public note is the sanitized proposal, not a private project or live application. No repo/account/store/app was created; no spending, customer contact, checkout, prototype, credential access or platform interaction has occurred. The research is still public; private execution artifacts are to be kept in a separate private workstream, created only after approval.
 
-**Decision requested:** approve a bounded, zero-spend private technical sprint (Gate A) only. That approval is not approval to contact customers, create a public listing, pay BigCommerce's review fee, connect real stores, or build a commercial product. Gates B and C require fresh approval.
+**Historical decision request (withdrawn, not awaiting approval):** a bounded, zero-spend private technical sprint (Gate A) only. That approval is not approval to contact customers, create a public listing, pay BigCommerce's review fee, connect real stores, or build a commercial product. Gates B and C require fresh approval.
 
 ## Product hypothesis
 
