@@ -53,5 +53,7 @@ This repository is a documentation aggregation layer, so it may retain generated
 
 ## Continuation
 
-- Outstanding work: reduce duplicated repository documentation and replace stale migration-era references with links to current source repositories.
-- Next safe action: update site governance and project pages incrementally while preserving working URLs.
+- Current plan and audit baseline: `WEBSITE_REDEVELOPMENT_PLAN.md`.
+- Next work: resolve the public/private documentation-boundary review, then complete the four Eirepolitic portfolio deep dives.
+- The CV page is a placeholder; use the owner's supplied current CV and public contact details before completing it.
+- Verify source repositories and live deployments before describing current project capabilities.

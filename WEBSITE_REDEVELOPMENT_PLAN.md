@@ -1,6 +1,6 @@
 # Website Redevelopment Plan
 
-Status: Stage 1 approved for implementation
+Status: redevelopment foundation deployed; portfolio completion and documentation maintenance in progress
 
 Repository: `warrengleeson.github.io`
 
@@ -15,7 +15,7 @@ Repository documentation remains canonical. The website is an aggregation and pr
 ### Identity and audience
 
 - Primary identity: Warren Gleeson.
-- Professional title: **Data Engineer & Analyst**.
+- Professional title: **Data Specialist**.
 - Primary audience: potential employers and technical peers.
 - Homepage emphasis: portfolio-first.
 - Eirepolitic is presented as a project/brand, not as the site's primary identity.
@@ -325,3 +325,36 @@ This is explicitly out of scope for the initial redevelopment unless separately 
 ## Change Process
 
 Implementation should use branches and pull requests. Changes should be incremental and reversible. Existing checks should run before merge. Material changes to site structure, visual direction, public content, portfolio positioning, or publication of private-project information require explicit approval before merge.
+
+
+## Current State and Continuation Plan
+
+Audit baseline: 2026-12-22. The deployed site and `main` branch were reviewed; no site or repository changes were made during the audit.
+
+### Current state
+
+- The Home, Portfolio, Documentation, and CV navigation and the light editorial site shell are implemented.
+- The Eirepolitic flagship case study and all four planned technical deep-dive pages exist.
+- The repository contains the deep-dive assets for issue classification, political metrics, and automated publishing, but those images are not yet integrated into their pages.
+- The Content Factory page still has three visual placeholders. The adapter/manifest image is in the repository; the review-artifact anatomy image is available in the owner's saved files. A genuine before/after render example remains to be located or captured.
+- The public CV page remains a placeholder and does not include a downloadable PDF. LinkedIn and email links are also placeholders pending approved details.
+- The documentation navigation, search, metadata validation, and GitHub Pages deployment are working. The current deployment matches `main`.
+- The existing statistics are supported by repository acceptance records, but those records date from July 2026. Refresh or reaffirm them against newer evidence before treating them as current.
+
+### Priorities
+
+1. Review publication boundaries for public documentation associated with private repositories. Compare current public material with each source repository's `project.yaml` and publication settings. Preserve existing URLs where possible; do not expose private source details. Resolve discrepancies with the appropriate owner approval and source evidence.
+2. Complete the four Eirepolitic deep dives by integrating verified visuals, locating or capturing the missing Content Factory before/after example, replacing placeholders, and checking responsive rendering and captions.
+3. Complete the web CV and PDF from current, verified career information. Add LinkedIn and email only after the owner supplies the intended public details.
+4. Refresh Eirepolitic statistics and review aged project documentation against current canonical repositories. Clearly date snapshots and verification.
+5. Prepare additional portfolio case studies, starting with High Director V2 / General Director. Assess Overlord against its current state, but obtain explicit approval before publishing any private-project material.
+6. Improve documentation organisation and validation incrementally, including lifecycle status, project navigation, stale-reference checks, and coverage of portfolio pages and images.
+
+### Governance and verification
+
+- Repository documentation remains canonical; the website presents approved, sanitized material.
+- Treat a private repository's disabled documentation or portfolio publication flags as a reason to review existing public material before adding or expanding it.
+- Distinguish implemented, verified, planned, and historical claims. Do not infer permission to publish from repository access or prior technical work.
+- Run applicable validation and visual review for implementation pull requests. Confirm the deployed pages after merge.
+- Keep this section current after each substantive workstream so future sessions can resume from repository state rather than historical plans.
+
